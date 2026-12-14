@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TradeDesk
 
-## Getting Started
+个人交易工作台：**下单前算清楚风险 → 写成计划 → 记录成交和平仓 → 复盘找出重复犯的错**。
 
-First, run the development server:
+数据全部存在浏览器 localStorage，不联网、不上传、没有账号。换设备或清缓存前先在「设置」导出 JSON。
+
+## 跑起来
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开 http://localhost:3000 。第一次用先去「设置」填账户净值和单笔风险上限，再去「仓位计算」。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+想在手机上用：跑 `npm run dev -- -H 0.0.0.0`，手机连同一个 WiFi 访问电脑 IP，浏览器里「添加到主屏幕」。或者部署一份到 Vercel。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 页面
 
-## Learn More
+| 路由 | 干什么 |
+| --- | --- |
+| `/` | 仪表盘：账户、当前风险敞口、R 曲线、持仓与待执行计划、自动生成的问题提示 |
+| `/calculator` | 仓位计算 + 写交易计划（算完直接存成计划） |
+| `/trades` | 全部交易，按状态筛选 |
+| `/trades/[id]` | 单笔详情：计划 → 记录成交 → 调整止损 → 平仓 → 复盘 |
+| `/stats` | 胜率、期望值、盈利因子、回撤，按形态 / 方向 / 错误标签拆分 |
+| `/settings` | 账户风控参数、佣金估算、导入导出、示例数据 |
 
-To learn more about Next.js, take a look at the following resources:
+## 核心概念：R
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+一笔交易的 **1R = 下单那一刻你愿意亏的钱**（`股数 × |入场价 − 止损价|`）。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- 仓位公式：`股数 = 账户净值 × 单笔风险% ÷ 每股风险`，取整一律向下，宁可少买一股也不让风险超标。
+- R 的分母**在建立计划时锁定**，之后移动止损、改仓位都不会改写它。这样 `+2R` 永远是同一个意思，不同标的、不同价位的交易才能横向比较。
+- 平均亏损应该接近 −1R。长期显著超过 −1R，说明止损没执行到位。
 
-## Deploy on Vercel
+## 设计规则（改 UI 前先读）
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+浅色为主 + 可切深色，中性灰阶打底，所有数字等宽右对齐。**颜色是有语义的，别当装饰用**：
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 蓝（`accent`）：只用于可交互元素 —— 按钮、链接、选中态
+- 绿（`pos`）/ 红（`neg`）：**只用于盈亏和风险数值**
+- 琥珀（`warn`）：只用于警告
+
+绿色一旦被当成品牌色到处铺，真正的盈利数字就失去意义了。色板定义在 [app/globals.css](app/globals.css)，组件只用语义类名（`bg-panel` / `border-hairline` / `text-ink` / `text-subtle` / `text-pos` …），不要写死 Tailwind 调色板颜色。
+
+## 代码结构
+
+```
+app/                 页面（全部 client component，数据在浏览器里）
+components/          UI 基础件、交易行、R 曲线 SVG
+lib/
+  types.ts           数据模型：Trade = plan + execution + exit + review
+  calc.ts            仓位计算、单笔指标推导（纯函数，最该写测试的地方）
+  stats.ts           组合层面的统计与分组
+  storage.ts         localStorage 读写 + 宽松解析
+  store.tsx          React Context 状态源
+  export.ts          JSON / CSV / Markdown 导出
+  demo.ts            示例数据
+```
+
+改计算逻辑只需要动 `lib/calc.ts`，UI 全部从它推导。
+
+## 三种导出
+
+- **JSON** —— 完整备份，用于换设备恢复
+- **CSV** —— 每笔一行，丢进 Excel 自己拉透视表
+- **Markdown 复盘报告** —— 统计摘要 + 逐笔明细，给人看或贴给 AI 分析
+
+## 后面可以加什么
+
+暂时**不接券商**。先用这一版把记录习惯跑顺，数据攒到 30 笔以上再考虑：
+
+1. IBKR Paper Trading **只读**接入：自动拉成交记录，省掉手工录入
+2. 部分止盈（一笔拆成多次出场）
+3. 期权 / 外汇的合约乘数
+4. 云端同步（Supabase），多设备共用一份数据

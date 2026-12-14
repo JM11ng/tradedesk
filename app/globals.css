@@ -1,26 +1,177 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  配色规则（金融工具的通用惯例，别破坏）：
+  - accent 蓝：只用于可交互元素（按钮、链接、选中态）
+  - pos 绿 / neg 红：只用于盈亏和风险数值，绝不当装饰色
+  - warn 琥珀：只用于警告
+  其余一律走中性灰阶。绿色一旦被当品牌色到处用，真正的盈利数字就失去意义了。
+*/
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --canvas: #f6f7f9;
+  --panel: #ffffff;
+  --panel-2: #f2f4f7;
+  --hairline: #e2e6eb;
+  --hairline-strong: #cdd4dd;
+
+  --ink: #10141a;
+  --ink-2: #454f5c;
+  --subtle: #7a8492;
+
+  --accent: #2b5ce0;
+  --accent-hover: #2450c8;
+  --accent-soft: #eaf0fe;
+  --accent-ink: #ffffff;
+
+  --pos: #05875a;
+  --pos-soft: #e6f5ee;
+  --neg: #c5322c;
+  --neg-soft: #fdecea;
+  --warn: #9a6400;
+  --warn-soft: #fdf3e2;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0e1116;
+  --panel: #151920;
+  --panel-2: #1b212a;
+  --hairline: #262d38;
+  --hairline-strong: #384252;
+
+  --ink: #e9edf3;
+  --ink-2: #aab4c2;
+  --subtle: #78828f;
+
+  --accent: #5c8cff;
+  --accent-hover: #7ba1ff;
+  --accent-soft: #16203a;
+  --accent-ink: #0b1020;
+
+  --pos: #3ac48a;
+  --pos-soft: #10241d;
+  --neg: #f0655e;
+  --neg-soft: #2a1618;
+  --warn: #d9a34a;
+  --warn-soft: #2a2116;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --canvas: #0e1116;
+    --panel: #151920;
+    --panel-2: #1b212a;
+    --hairline: #262d38;
+    --hairline-strong: #384252;
+
+    --ink: #e9edf3;
+    --ink-2: #aab4c2;
+    --subtle: #78828f;
+
+    --accent: #5c8cff;
+    --accent-hover: #7ba1ff;
+    --accent-soft: #16203a;
+    --accent-ink: #0b1020;
+
+    --pos: #3ac48a;
+    --pos-soft: #10241d;
+    --neg: #f0655e;
+    --neg-soft: #2a1618;
+    --warn: #d9a34a;
+    --warn-soft: #2a2116;
   }
 }
 
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-subtle: var(--subtle);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+
+  --color-pos: var(--pos);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono",
+    Consolas, "Liberation Mono", monospace;
+
+  --radius-card: 8px;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB",
+    system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 所有数字用等宽 + 定宽数位，竖着扫一列价格时不会跳 */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.01em;
+}
+
+/* 表头那种小标签 */
+.label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+/* 数字输入框的上下箭头误触会改价格，去掉 */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border: 3px solid var(--canvas);
+  border-radius: 999px;
 }
