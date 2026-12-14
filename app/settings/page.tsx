@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -122,6 +123,19 @@ export default function SettingsPage() {
         <p className="text-[12px] text-subtle mt-3">
           只是估算，用来判断一笔交易值不值得做。真实账单以券商为准。
         </p>
+      </Card>
+
+      <Card title="券商同步">
+        <p className="text-[13px] text-ink-2 mb-3 leading-relaxed">
+          盈透可以走 Flex Web Service 自动拉成交记录，省掉手抄成交价和佣金。
+          注意它只能填「实际成交」这一段 —— 止损、理由、复盘券商都不知道。
+        </p>
+        <Link
+          href="/import"
+          className="inline-flex rounded-md border border-hairline-strong bg-panel px-3 py-1.5 text-[13px] hover:bg-panel-2 transition-colors"
+        >
+          去配置盈透同步 →
+        </Link>
       </Card>
 
       <Card title="导出">
