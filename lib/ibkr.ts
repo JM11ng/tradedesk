@@ -205,7 +205,7 @@ export function matchFills(fills: BrokerFill[], trades: Trade[]): FillMatch[] {
       (t) =>
         t.status === "open" &&
         t.symbol.toUpperCase() === fill.symbol &&
-        closingSide(t.direction) === fill.side,
+        closingSide(t.direction) === fill.side && t.execution?.shares === fill.quantity && t.execution.entryDate <= fill.date && !t.execution.receiptId,
     );
 
     const alreadyImported = trades.some(

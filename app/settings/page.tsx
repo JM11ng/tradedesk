@@ -33,7 +33,9 @@ export default function SettingsPage() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const data = normalize(JSON.parse(String(reader.result)));
+        const raw = JSON.parse(String(reader.result));
+        if (!Array.isArray(raw?.trades) || !raw?.settings) throw Error("无效备份");
+        const data = normalize(raw);
         replaceAll(data);
         setMessage(`导入成功，共 ${data.trades.length} 笔交易。`);
       } catch {
@@ -74,6 +76,7 @@ export default function SettingsPage() {
               <option value="USD">USD</option>
               <option value="CNY">CNY</option>
               <option value="HKD">HKD</option>
+              <option value="CAD">CAD</option>
             </Select>
           </Field>
           <Field
@@ -127,14 +130,14 @@ export default function SettingsPage() {
 
       <Card title="券商同步">
         <p className="text-[13px] text-ink-2 mb-3 leading-relaxed">
-          盈透可以走 Flex Web Service 自动拉成交记录，省掉手抄成交价和佣金。
+          导入多家券商的 CSV、交易表格或 XLSX，也可使用盈透 Flex 拉取成交。
           注意它只能填「实际成交」这一段 —— 止损、理由、复盘券商都不知道。
         </p>
         <Link
           href="/import"
-          className="inline-flex rounded-md border border-hairline-strong bg-panel px-3 py-1.5 text-[13px] hover:bg-panel-2 transition-colors"
+          className="inline-flex rounded-md border border-hairline-strong bg-panel px-3 py-1.5 text-[13px] hover:bg-panel-2 td-transition"
         >
-          去配置盈透同步 →
+          打开成交中心 →
         </Link>
       </Card>
 
@@ -212,7 +215,7 @@ export default function SettingsPage() {
         </div>
         <div className="mt-3">
           <Alert tone="warn">
-            导入和载入示例都会<strong>整体覆盖</strong>现有数据。操作前先导出一份 JSON。
+            清空、导入备份和载入示例都会影响成交中心，并且会<strong>整体覆盖</strong>现有数据。操作前先导出一份 JSON。
           </Alert>
         </div>
       </Card>

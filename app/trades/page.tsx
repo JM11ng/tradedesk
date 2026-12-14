@@ -56,7 +56,7 @@ export default function TradesPage() {
         <h1 className="text-[17px] font-semibold">交易记录</h1>
         <Link
           href="/calculator"
-          className="rounded-md border border-accent bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:bg-accent-hover transition-colors"
+          className="rounded-md border border-accent bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:bg-accent-hover td-transition"
         >
           新建计划
         </Link>

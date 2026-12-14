@@ -1,3 +1,4 @@
+import {validReceipt} from "./brokers";
 import { DEFAULT_SETTINGS, SCHEMA_VERSION, STORAGE_KEY } from "./constants";
 import type { AppData, Settings, Trade } from "./types";
 
@@ -27,7 +28,7 @@ export function normalize(raw: unknown): AppData {
       )
     : [];
 
-  return { schemaVersion: SCHEMA_VERSION, settings, trades };
+  return { schemaVersion: SCHEMA_VERSION, settings, trades, receipts: Array.isArray(obj.receipts) ? obj.receipts.filter(validReceipt) : [] };
 }
 
 export function loadData(): AppData {
@@ -43,11 +44,7 @@ export function loadData(): AppData {
 
 export function saveData(data: AppData): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (err) {
-    console.error("保存失败", err);
-  }
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 export function newId(): string {

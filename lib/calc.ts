@@ -209,7 +209,8 @@ export function tradeMetrics(trade: Trade): TradeMetrics {
   let actualRiskAmount: number | null = null;
   let slippage: number | null = null;
   if (execution) {
-    actualRiskPerShare = (execution.entryPrice - plan.stop) * dir;
+    // 不用一笔未实现的利润抵消另一笔的风险。
+    actualRiskPerShare = Math.max(0, (execution.entryPrice - (trade.currentStop ?? plan.stop)) * dir);
     actualRiskAmount = actualRiskPerShare * execution.shares;
     slippage = (execution.entryPrice - plan.entry) * dir;
   }

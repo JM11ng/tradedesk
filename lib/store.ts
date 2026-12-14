@@ -47,8 +47,8 @@ function subscribe(cb: () => void): () => void {
 
 function mutate(updater: (prev: AppData) => AppData) {
   const next = updater(getSnapshot());
-  state = next;
   saveData(next);
+  state = next;
   emit();
 }
 
@@ -94,6 +94,7 @@ export function useStore() {
   return {
     // hydration 完成前拿到的是服务端快照，此时不能拿它当"真的没数据"
     ready: data !== SERVER_SNAPSHOT,
+    receipts: data.receipts ?? [],
     settings: data.settings,
     trades: data.trades,
     getTrade: (id: string) => data.trades.find((t) => t.id === id),

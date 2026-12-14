@@ -126,7 +126,7 @@ export function NumberInput({
         const raw = e.target.value;
         onChange(raw === "" ? null : Number(raw));
       }}
-      className={`${inputBase} tabular text-right disabled:opacity-50 ${className}`}
+      className={`${inputBase} tabular text-right ${className}`}
     />
   );
 }
@@ -222,7 +222,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-md px-3 py-1.5 text-[13px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+      className={`rounded-md px-3 py-1.5 text-[13px] td-transition disabled:cursor-not-allowed ${variants[variant]} ${className}`}
     >
       {children}
     </button>
@@ -245,9 +245,9 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-[5px] px-3 py-1 text-[13px] transition-colors ${
+          className={`flex-1 rounded-[5px] px-3 py-1 text-[13px] td-transition ${
             value === o.value
-              ? "bg-panel text-ink font-medium shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+              ? "bg-panel text-ink font-medium td-selected"
               : "text-subtle hover:text-ink"
           }`}
         >
@@ -325,7 +325,7 @@ export function TagPicker({
             key={tag}
             type="button"
             onClick={() => onToggle(tag)}
-            className={`rounded border px-2 py-1 text-[12px] transition-colors ${
+            className={`rounded border px-2 py-1 text-[12px] td-transition ${
               on
                 ? "border-warn/45 bg-warn-soft text-warn"
                 : "border-hairline-strong bg-panel text-subtle hover:text-ink"

@@ -188,7 +188,7 @@ export default function CalculatorPage() {
                 <button
                   key={p}
                   onClick={() => setRiskPct(p)}
-                  className={`tabular rounded border px-2.5 py-1 text-[12px] transition-colors ${
+                  className={`tabular rounded border px-2.5 py-1 text-[12px] td-transition ${
                     risk === p
                       ? "border-accent bg-accent-soft text-accent"
                       : "border-hairline-strong bg-panel text-subtle hover:text-ink"

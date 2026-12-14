@@ -131,7 +131,7 @@ function TradeDetail({
   const [rating, setRating] = useState(trade.review?.rating ?? 3);
 
   // 止损调整
-  const [newStop, setNewStop] = useState<number | null>(trade.plan.stop);
+  const [newStop, setNewStop] = useState<number | null>(trade.currentStop ?? trade.plan.stop);
 
   function recordEntry() {
     if (!entryPrice || !shares || shares <= 0) return;
@@ -170,8 +170,8 @@ function TradeDetail({
   }
 
   function moveStop() {
-    if (!newStop || newStop <= 0) return;
-    onSave({ ...trade, plan: { ...trade.plan, stop: newStop } });
+    if (!newStop || !Number.isFinite(newStop) || newStop <= 0) return;
+    onSave({ ...trade, currentStop: newStop });
   }
 
   function cancelPlan() {
@@ -183,11 +183,11 @@ function TradeDetail({
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
 
-  // 止损已被移到成本之上，等于这笔已经不亏钱
+  // 比较止损价与入场价
   const stopLocked =
     trade.status === "open" &&
     trade.execution !== null &&
-    (trade.plan.stop - trade.execution.entryPrice) * dir >= 0;
+    ((trade.currentStop ?? trade.plan.stop) - trade.execution.entryPrice) * dir >= 0;
 
   const checkedCount = CHECKLIST_ITEMS.filter(
     (i) => trade.plan.checklist[i.key],
@@ -289,7 +289,7 @@ function TradeDetail({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-b border-hairline">
           <Stat label="计划入场" value={price(trade.plan.entry)} />
           <Stat
-            label="止损"
+            label="计划止损"
             value={price(trade.plan.stop)}
             valueClass="text-neg"
           />
@@ -435,7 +435,7 @@ function TradeDetail({
             <Stat label="成交价" value={price(trade.execution.entryPrice)} />
             <Stat label="股数" value={trade.execution.shares.toLocaleString()} />
             <Stat
-              label="实际风险"
+              label="止损风险估算"
               value={money(m.actualRiskAmount, currency)}
               valueClass={
                 m.actualRiskAmount &&
@@ -443,7 +443,7 @@ function TradeDetail({
                   ? "text-warn"
                   : ""
               }
-              sub={`计划 ${money(m.plannedRiskAmount, currency)}`}
+              sub={`止损 ${price(trade.currentStop ?? trade.plan.stop)}`}
             />
           </div>
           {trade.execution.note && (
@@ -456,15 +456,15 @@ function TradeDetail({
 
       {trade.status === "open" && (
         <>
-          <Card title="调整止损">
+          <Card title="调整止损记录 · 不会提交委托">
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-36">
                 <Field label="新的止损价">
                   <NumberInput value={newStop} onChange={setNewStop} />
                 </Field>
               </div>
-              <Button onClick={moveStop} disabled={newStop === trade.plan.stop}>
-                更新止损
+              <Button onClick={moveStop} disabled={newStop === (trade.currentStop ?? trade.plan.stop)}>
+                保存记录
               </Button>
               <p className="text-[12px] text-subtle flex-1 min-w-48">
                 R 的分母永远是下单时锁定的 {money(m.plannedRiskAmount, currency)}，
@@ -473,7 +473,7 @@ function TradeDetail({
             </div>
             {stopLocked && (
               <div className="mt-3">
-                <Alert tone="info">止损已经在成本之上，这笔最差也是不亏钱了。</Alert>
+                <Alert tone="info">止损已到达或越过入场价。成交仍可能受跳空、滑点和费用影响。</Alert>
               </div>
             )}
           </Card>
@@ -617,7 +617,7 @@ function TradeDetail({
                     key={e}
                     type="button"
                     onClick={() => setEmotion(emotion === e ? "" : e)}
-                    className={`rounded border px-2 py-1 text-[12px] transition-colors ${
+                    className={`rounded border px-2 py-1 text-[12px] td-transition ${
                       emotion === e
                         ? "border-accent bg-accent-soft text-accent"
                         : "border-hairline-strong bg-panel text-subtle hover:text-ink"

@@ -1,6 +1,6 @@
 export function money(n: number | null | undefined, currency = "USD"): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "—";
-  const symbol = currency === "USD" ? "$" : currency === "CNY" ? "¥" : "";
+  const symbol = currency === "USD" ? "$" : currency === "CNY" ? "¥" : currency === "HKD" ? "HK$" : currency === "CAD" ? "CA$" : currency+" ";
   const sign = n < 0 ? "-" : "";
   return `${sign}${symbol}${Math.abs(n).toLocaleString("en-US", {
     minimumFractionDigits: 2,

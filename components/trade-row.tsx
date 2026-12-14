@@ -26,7 +26,7 @@ export function TradeRow({
   return (
     <Link
       href={`/trades/${trade.id}`}
-      className="flex items-center gap-3 px-4 py-2.5 hover:bg-panel-2 transition-colors"
+      className="flex items-center gap-3 px-4 py-2.5 hover:bg-panel-2 td-transition"
     >
       {/* 方向色条：多头一条中性竖线，空头虚一点，不用绿红免得和盈亏混淆 */}
       <span
@@ -54,7 +54,7 @@ export function TradeRow({
           )}
         </div>
         <div className="text-[11.5px] text-subtle mt-0.5 tabular">
-          {price(trade.plan.entry)} → {price(trade.plan.stop)}
+          {price(trade.plan.entry)} → {price(trade.currentStop ?? trade.plan.stop)}
           {trade.plan.target ? ` → ${price(trade.plan.target)}` : ""} ·{" "}
           {trade.plan.shares} 股
         </div>
@@ -82,7 +82,7 @@ export function TradeRow({
               {money(m.actualRiskAmount ?? m.plannedRiskAmount, currency)}
             </div>
             <div className="text-[11px] text-subtle tabular">
-              风险 {pct(m.plannedRiskPct, 2)}
+              计划风险 {pct(m.plannedRiskPct, 2)}
               {m.plannedRR !== null ? ` · ${m.plannedRR.toFixed(1)}R` : ""}
             </div>
           </>

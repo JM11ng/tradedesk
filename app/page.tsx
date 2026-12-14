@@ -1,311 +1,423 @@
 "use client";
-
 import Link from "next/link";
-import { useMemo } from "react";
-import { RCurve } from "@/components/curve";
-import { TradeRow } from "@/components/trade-row";
-import { Alert, Card, Empty, Stat, StatGrid } from "@/components/ui";
-import { openRiskPct, tradeMetrics } from "@/lib/calc";
-import { money, pct, pnlClass, rMultiple } from "@/lib/format";
-import { computeStats, type Stats } from "@/lib/stats";
+import { useRef, useState } from "react";
 import { useStore } from "@/lib/store";
+import { openRiskPct, tradeMetrics } from "@/lib/calc";
+import {
+  money,
+  price,
+  pct,
+  rMultiple,
+  signedMoney,
+  pnlClass,
+} from "@/lib/format";
+import { closedTrades } from "@/lib/stats";
+import type { Trade } from "@/lib/types";
 
-export default function DashboardPage() {
-  const { ready, trades, settings } = useStore();
-  const stats = useMemo(() => computeStats(trades), [trades]);
-  const cur = settings.currency;
-
-  const usedRisk = openRiskPct(trades, settings.accountEquity);
-  const riskRatio = settings.maxOpenRiskPct
-    ? Math.min(100, (usedRisk / settings.maxOpenRiskPct) * 100)
-    : 0;
-  const overRisk = usedRisk > settings.maxOpenRiskPct;
-
-  const openTrades = trades.filter((t) => t.status === "open");
-  const plannedTrades = trades.filter((t) => t.status === "planned");
-  const needsReview = trades.filter((t) => t.status === "closed" && !t.review);
-
-  if (!ready) return <div className="text-[13px] text-subtle">加载中…</div>;
-
-  if (trades.length === 0) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-[17px] font-semibold">仪表盘</h1>
-        <Card>
-          <div className="py-8 max-w-md mx-auto text-center space-y-4">
-            <p className="text-[13px] text-ink-2">还没有任何记录。按这个顺序开始：</p>
-            <ol className="text-[13px] text-subtle space-y-2 text-left">
-              <li>
-                <span className="tabular text-subtle mr-1.5">01</span>去
-                <Link href="/settings" className="text-accent hover:underline mx-1">
-                  设置
-                </Link>
-                填账户净值和单笔风险上限
-              </li>
-              <li>
-                <span className="tabular text-subtle mr-1.5">02</span>在
-                <Link href="/calculator" className="text-accent hover:underline mx-1">
-                  仓位计算
-                </Link>
-                算出该买多少股，存成计划
-              </li>
-              <li>
-                <span className="tabular text-subtle mr-1.5">03</span>
-                成交后回来记录，平仓后老实复盘
-              </li>
-            </ol>
-          </div>
-        </Card>
-      </div>
-    );
+function Trend() {
+  const { trades, settings } = useStore();
+  const [count, setCount] = useState(0),
+    [hover, focus] = useState(0);
+  const rows = closedTrades(trades).slice(-count);
+  const points = [0];
+  let pnl = 0;
+  for (const r of rows) {
+    points.push(points[points.length - 1] + r.rMultiple);
+    pnl += r.pnl;
   }
-
+  const n = rows.length,
+    j = Math.min(hover || n, n);
+  const hi = Math.ceil(Math.max(...points, 1)),
+    lo = Math.floor(Math.min(...points));
+  const x = (i: number) => 10 + (578 * i) / (n || 1),
+    y = (r: number) => 12 + (124 * (hi - r)) / (hi - lo);
+  const d = points.map((r, i) => (i ? "L" : "M") + x(i) + " " + y(r)).join(" ");
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[17px] font-semibold">仪表盘</h1>
-        <Link
-          href="/calculator"
-          className="rounded-md border border-accent bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:bg-accent-hover transition-colors"
-        >
-          算一单
-        </Link>
+    <section className="paper trend">
+      <div className="spread">
+        <h2>累计表现</h2>
+        <div className="segment">
+          {[0, 10, 5].map((c) => (
+            <button
+              key={c}
+              aria-pressed={c === count}
+              onClick={() => {
+                setCount(c);
+                focus(0);
+              }}
+            >
+              {c ? "近 " + c + " 笔" : "全部"}
+            </button>
+          ))}
+        </div>
       </div>
-
-      <StatGrid>
-        <Stat
-          label="账户净值"
-          value={money(settings.accountEquity, cur)}
-          sub={`1R ≈ ${money(
-            (settings.accountEquity * settings.defaultRiskPct) / 100,
-            cur,
-          )}`}
-        />
-        <Stat
-          label="已实现盈亏"
-          value={money(stats.totalPnl, cur)}
-          valueClass={pnlClass(stats.totalPnl)}
-          sub={`${stats.closed} 笔已平仓`}
-        />
-        <Stat
-          label="累计 R"
-          value={rMultiple(stats.totalR)}
-          valueClass={pnlClass(stats.totalR)}
-          sub={`期望 ${rMultiple(stats.expectancyR)} / 笔`}
-        />
-        <Stat
-          label="胜率"
-          value={pct(stats.winRate)}
-          sub={`${stats.wins} 胜 ${stats.losses} 负`}
-        />
-      </StatGrid>
-
-      <Card
-        title="当前风险敞口"
-        action={
-          <span className="text-[11px] text-subtle">
-            持仓 {openTrades.length} · 待执行 {plannedTrades.length}
-          </span>
-        }
-      >
-        <div className="flex items-baseline gap-2 mb-2.5">
-          <span
-            className={`tabular text-[22px] leading-none ${
-              overRisk ? "text-neg" : "text-ink"
-            }`}
-          >
-            {pct(usedRisk, 2)}
-          </span>
-          <span className="text-[12px] text-subtle">
-            上限 {settings.maxOpenRiskPct}%
-          </span>
-        </div>
-        <div className="h-1.5 rounded-full bg-panel-2 overflow-hidden">
+      <div className="big">
+        <strong>{n ? rMultiple(points[n]) : "—"}</strong>
+        <b className={pnlClass(pnl)}>
+          {n ? signedMoney(pnl, settings.currency) : "等待平仓"}
+        </b>
+      </div>
+      {n ? (
+        <>
           <div
-            className={`h-full rounded-full transition-all ${
-              overRisk ? "bg-neg" : riskRatio > 70 ? "bg-warn" : "bg-accent"
-            }`}
-            style={{ width: `${Math.max(1.5, riskRatio)}%` }}
-          />
-        </div>
-        {overRisk && (
-          <div className="mt-3">
-            <Alert tone="error">
-              同时敞口超过上限了。一次系统性下跌会让这些单一起打止损，别再加仓。
-            </Alert>
-          </div>
-        )}
-      </Card>
-
-      {needsReview.length > 0 && (
-        <Alert tone="warn">
-          有 {needsReview.length} 笔已平仓还没复盘 —— 不复盘的记录只是流水账。
-          <Link
-            href={`/trades/${needsReview[0].id}`}
-            className="text-accent underline ml-1"
-          >
-            去写第一笔
-          </Link>
-        </Alert>
-      )}
-
-      {stats.closed >= 2 && (
-        <Card
-          title="累计 R 曲线"
-          action={
-            <span className="text-[11px] text-subtle tabular">
-              最大回撤 {stats.maxDrawdownR.toFixed(2)}R
-            </span>
-          }
-        >
-          <RCurve points={stats.curve} />
-        </Card>
-      )}
-
-      {openTrades.length > 0 && (
-        <Card title={`持仓中 · ${openTrades.length}`} flush>
-          <div className="divide-y divide-hairline">
-            {openTrades.map((t) => (
-              <TradeRow key={t.id} trade={t} currency={cur} />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {plannedTrades.length > 0 && (
-        <Card
-          title={`待执行计划 · ${plannedTrades.length}`}
-          flush
-          action={
-            <span className="text-[11px] text-subtle tabular">
-              合计风险{" "}
-              {money(
-                plannedTrades.reduce(
-                  (s, t) => s + tradeMetrics(t).plannedRiskAmount,
-                  0,
+            className="plot"
+            onPointerMove={(e) => {
+              const b = e.currentTarget.getBoundingClientRect();
+              focus(
+                Math.min(
+                  n,
+                  Math.max(
+                    1,
+                    Math.round(
+                      ((((e.clientX - b.left) / b.width) * 600 - 10) / 578) * n,
+                    ),
+                  ),
                 ),
-                cur,
-              )}
-            </span>
-          }
-        >
-          <div className="divide-y divide-hairline">
-            {plannedTrades.map((t) => (
-              <TradeRow key={t.id} trade={t} currency={cur} />
-            ))}
+              );
+            }}
+            onPointerLeave={() => focus(0)}
+          >
+            <svg
+              viewBox="0 0 600 150"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="ink" x1="0" x2="0" y1="0" y2="1">
+                  <stop stopColor="var(--accent)" stopOpacity=".2" />
+                  <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[hi, (hi + lo) / 2, lo, 0].map((r, i) => (
+                <path
+                  key={i}
+                  d={"M0 " + y(r) + "h600"}
+                  stroke="var(--hairline)"
+                  strokeDasharray={r === 0 ? "0" : "4 4"}
+                />
+              ))}
+              <path d={d + " V146 H10Z"} fill="url(#ink)" />
+              <path
+                d={d}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={"M" + x(j) + " 6 V144"}
+                stroke="var(--accent)"
+                strokeDasharray="3 4"
+                opacity=".48"
+              />
+            </svg>
+            <i
+              style={{ left: x(j) / 6 + "%", top: y(points[j]) / 1.5 + "%" }}
+            />
+            {hover > 0 && (
+              <span
+                style={{
+                  left: Math.min(66, x(j) / 6) + "%",
+                  top: y(points[j]) / 1.5 + "%",
+                }}
+              >
+                {rows[j - 1].trade.symbol} · {rMultiple(points[j])}
+              </span>
+            )}
           </div>
-        </Card>
+          <div className="spread note">
+            <span>{rows[0].date.slice(5)}</span>
+            <span>
+              {n} 笔平仓 · 胜率{" "}
+              {pct((100 * rows.filter((r) => r.pnl > 0).length) / n, 0)}
+            </span>
+            <span>{rows[n - 1].date.slice(5)}</span>
+          </div>
+        </>
+      ) : (
+        <p className="note py-12">
+          记录第一笔平仓后，这里会显示以计划风险为单位的表现。
+        </p>
       )}
-
-      {openTrades.length === 0 && plannedTrades.length === 0 && (
-        <Card title="当前无持仓">
-          <Empty>
-            空仓也是一种仓位。
-            <Link href="/trades" className="text-accent hover:underline ml-1">
-              看历史记录
-            </Link>
-          </Empty>
-        </Card>
-      )}
-
-      {stats.closed > 0 && (
-        <StatGrid>
-          <Stat
-            label="平均盈利"
-            value={rMultiple(stats.avgWinR)}
-            valueClass="text-pos"
-          />
-          <Stat
-            label="平均亏损"
-            value={rMultiple(stats.avgLossR)}
-            valueClass="text-neg"
-          />
-          <Stat
-            label="盈利因子"
-            value={
-              Number.isFinite(stats.profitFactor)
-                ? stats.profitFactor.toFixed(2)
-                : "∞"
-            }
-            sub="总盈利 / 总亏损"
-          />
-          <Stat label="最大连亏" value={`${stats.maxLossStreak} 笔`} />
-        </StatGrid>
-      )}
-
-      {stats.closed >= 5 && (
-        <Card title="现在最该注意的">
-          <Insights stats={stats} />
-        </Card>
-      )}
-    </div>
+    </section>
   );
 }
-
-/** 从统计里挑出真正值得说的几条，而不是把所有指标念一遍 */
-function Insights({ stats }: { stats: Stats }) {
-  const items: { tone: "warn" | "info" | "error"; text: string }[] = [];
-
-  if (stats.expectancyR < 0) {
-    items.push({
-      tone: "error",
-      text: `每笔平均 ${rMultiple(stats.expectancyR)}，这套打法目前是负期望。先别加仓位，去看是胜率的问题还是盈亏比的问题。`,
-    });
-  }
-  if (stats.payoffRatio > 0 && stats.payoffRatio < 1 && stats.winRate < 50) {
-    items.push({
-      tone: "error",
-      text: `胜率 ${pct(stats.winRate)}，而且平均盈利还小于平均亏损 —— 两头都不占，长期一定亏。`,
-    });
-  }
-  if (stats.avgLossR < -1.2) {
-    items.push({
-      tone: "warn",
-      text: `平均亏损 ${rMultiple(stats.avgLossR)}，超过了 -1R。说明止损经常没守住，这是最贵的习惯。`,
-    });
-  }
-  if (stats.disciplineDelta) {
-    const d = stats.disciplineDelta;
-    items.push({
-      tone: d.followed > d.broken ? "info" : "warn",
-      text:
-        d.followed > d.broken
-          ? `守计划的平均 ${rMultiple(d.followed)}，破坏计划的平均 ${rMultiple(d.broken)}。数据站在纪律这边。`
-          : `破坏计划的交易反而更赚（${rMultiple(d.broken)} vs ${rMultiple(d.followed)}）。可能样本太小，也可能是你的计划本身定得太保守 —— 这几单值得单独看看。`,
-    });
-  }
-  const worst = stats.byMistake[0];
-  if (worst && worst.count >= 2) {
-    items.push({
-      tone: "warn",
-      text: `「${worst.key}」出现了 ${worst.count} 次，累计 ${rMultiple(worst.totalR)}，是你重复得最多的错误。`,
-    });
-  }
-  const bestSetup = [...stats.bySetup]
-    .filter((g) => g.count >= 3)
-    .sort((a, b) => b.avgR - a.avgR)[0];
-  if (bestSetup && bestSetup.avgR > 0) {
-    items.push({
-      tone: "info",
-      text: `「${bestSetup.key}」平均 ${rMultiple(bestSetup.avgR)}（${bestSetup.count} 笔），目前是你最稳的形态。`,
-    });
-  }
-
-  if (!items.length) {
-    return (
-      <p className="text-[13px] text-subtle">
-        暂时看不出明显问题。继续按计划做，样本够了再下结论。
-      </p>
+function Budget() {
+  const { trades, settings: s } = useStore();
+  const eq = s.accountEquity,
+    cap = s.maxOpenRiskPct,
+    used = openRiskPct(trades, eq),
+    held = openRiskPct(
+      trades.filter((t) => t.status === "open"),
+      eq,
     );
-  }
-
   return (
-    <div className="space-y-2">
-      {items.map((i, idx) => (
-        <Alert key={idx} tone={i.tone}>
-          {i.text}
-        </Alert>
-      ))}
+    <section className="paper budget">
+      <div className="spread">
+        <h2>风险预算</h2>
+        <Link href="/settings">设置 ↗</Link>
+      </div>
+      <div className="big">
+        <strong>{eq > 0 ? pct(used, 2) : "—"}</strong>
+        <span>/ {pct(cap, 2)}</span>
+      </div>
+      <div className="meter">
+        {Array.from({ length: 46 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              background: used > cap ? "#ff927f" : undefined,
+              opacity: (i + 0.5) * cap > used * 46 ? 0.18 : 1,
+            }}
+          />
+        ))}
+      </div>
+      {["持仓占用", "计划预留", used > cap ? "已超预算" : "剩余预算"].map(
+        (label, i) => (
+          <div className="spread" key={label}>
+            <span>{label}</span>
+            <b>
+              {eq > 0
+                ? money(
+                    ([held, used - held, Math.abs(cap - used)][i] * eq) / 100,
+                    s.currency,
+                  )
+                : "—"}
+            </b>
+          </div>
+        ),
+      )}
+    </section>
+  );
+}
+function Adjust({ t }: { t: Trade }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { trades, settings: s, saveTrade } = useStore();
+  const now = t.currentStop ?? t.plan.stop;
+  const [value, setValue] = useState(String(now)),
+    [done, saved] = useState(false);
+  if (!t.execution) return <Link href={"/trades/" + t.id}>查看记录</Link>;
+  const stop = Number(value),
+    valid = Number.isFinite(stop) && stop > 0,
+    next = { ...t, currentStop: valid ? stop : now };
+  const risk = tradeMetrics(next).actualRiskAmount;
+  const used = openRiskPct(
+    trades.map((a) => (a.id === t.id ? next : a)),
+    s.accountEquity,
+  );
+  const entry = t.execution.entryPrice,
+    delta = Math.max(Math.abs(entry - t.plan.stop), entry * 0.01);
+  const l = +Math.max(0.0001, Math.min(now, entry - delta * 1.5)).toFixed(4),
+    h = +Math.max(now, entry + delta * 1.5).toFixed(4);
+  function change(v: string) {
+    setValue(v);
+    saved(false);
+  }
+  return (
+    <>
+      <button
+        className="action"
+        onClick={() => {
+          change(String(now));
+          ref.current?.showModal();
+        }}
+      >
+        调整止损
+      </button>
+      <dialog ref={ref} aria-label={t.symbol + " 止损记录"}>
+        <div className="spread">
+          <h2>
+            {t.symbol} <span> / 止损试算</span>
+          </h2>
+          <button
+            aria-label="关闭"
+            className="cross"
+            onClick={() => ref.current?.close()}
+          >
+            ×
+          </button>
+        </div>
+        <p className="note">
+          {t.direction === "long" ? "做多" : "做空"} {t.execution.shares}{" "}
+          股　·　成交价 {price(entry)}　·　计划止损 {price(t.plan.stop)}
+        </p>
+        <div className="compare" aria-live="polite">
+          <div>
+            <span>预计风险</span>
+            <strong>{valid ? money(risk, s.currency) : "—"}</strong>
+          </div>
+          <div>
+            <span>
+              初始 1R　<small>固定</small>
+            </span>
+            <strong>{money(t.plan.riskAmount, s.currency)}</strong>
+          </div>
+        </div>
+        <label className="spread">
+          止损价
+          <input
+            type="number"
+            step="any"
+            value={value}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        <input
+          type="range"
+          aria-label="试算止损价"
+          min={l}
+          max={h}
+          step={entry < 1 ? 0.0001 : 0.01}
+          value={valid ? stop : now}
+          onChange={(e) => change(e.target.value)}
+        />
+        <div className="spread note">
+          <span>{price(l)}</span>
+          <span>{price(h)}</span>
+        </div>
+        <div className="spread summary">
+          <span>调整后总风险占用</span>
+          <b className={used > s.maxOpenRiskPct ? "text-neg" : ""}>
+            {valid ? pct(used, 2) : "请输入正数"}{" "}
+            {valid && used > s.maxOpenRiskPct && "· 超出预算"}
+          </b>
+        </div>
+        <p className="note">
+          按止损价成交估算，未计费用、跳空和滑点。仅记录到日志，不会发出委托。
+        </p>
+        <div className="spread foot">
+          <button onClick={() => ref.current?.close()}>
+            {done ? "完成" : "取消"}
+          </button>
+          <button
+            className="primary"
+            disabled={!valid || now === stop}
+            onClick={() => {
+              saveTrade(next);
+              saved(true);
+            }}
+          >
+            {done ? "已更新记录 ✓" : "保存到日志"}
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+export default function Home() {
+  const { ready, settings: s, trades } = useStore();
+  const [tab, setTab] = useState(0);
+  if (!ready) return null;
+  const groups = [
+    trades.filter((t) => t.status === "open"),
+    trades.filter((t) => t.status === "planned"),
+    trades.filter((t) => t.status === "closed" && !t.review),
+  ];
+  return (
+    <div className="desk">
+      <div className="spread intro">
+        <div>
+          <h1>交易工作台</h1>
+          <p className="note">
+            账户净值{" "}
+            <b>
+              {money(s.accountEquity, s.currency)} {s.currency}
+            </b>
+          </p>
+        </div>
+        <div className="links">
+          <Link href="/import">导入成交</Link>
+          <Link className="primary" href="/calculator">
+            ＋ 新建计划
+          </Link>
+        </div>
+      </div>
+      <div className="overview">
+        <Trend />
+        <Budget />
+      </div>
+      <section className="paper queue">
+        <div className="spread">
+          <div className="filters">
+            {["持仓", "计划", "待复盘"].map((label, i) => (
+              <button
+                key={i}
+                onClick={() => setTab(i)}
+                aria-pressed={tab === i}
+              >
+                {label} <em>{groups[i].length}</em>
+              </button>
+            ))}
+          </div>
+          <Link className="note" href="/trades">
+            全部记录 ↗
+          </Link>
+        </div>
+        {groups[tab].length ? (
+          <>
+            <div className="row names">
+              <span>标的</span>
+              <span>方向 / 股数</span>
+              <span>{tab === 1 ? "计划入场" : "成交价"}</span>
+              <span>{tab === 2 ? "平仓价" : "止损价"}</span>
+              <span>{tab === 2 ? "净盈亏" : "风险估算"}</span>
+              <span>操作</span>
+            </div>
+            {groups[tab].map((t) => {
+              const m = tradeMetrics(t);
+              return (
+                <div key={t.id} className="row trade">
+                  <Link href={"/trades/" + t.id}>
+                    <b>{t.symbol}</b>
+                    <small>{t.plan.setup || "未分类"}</small>
+                  </Link>
+                  <span>
+                    {t.direction === "long" ? "做多" : "做空"} ·{" "}
+                    {t.execution?.shares ?? t.plan.shares}
+                  </span>
+                  <span>{price(t.execution?.entryPrice ?? t.plan.entry)}</span>
+                  <span>
+                    {price(
+                      tab === 2
+                        ? t.exit?.exitPrice
+                        : (t.currentStop ?? t.plan.stop),
+                    )}
+                  </span>
+                  <b className={tab === 2 ? pnlClass(m.pnl) : ""}>
+                    {tab === 2
+                      ? signedMoney(m.pnl, s.currency)
+                      : money(
+                          m.actualRiskAmount ?? m.plannedRiskAmount,
+                          s.currency,
+                        )}
+                  </b>
+                  <div>
+                    {tab === 0 ? (
+                      <Adjust t={t} />
+                    ) : (
+                      <Link href={"/trades/" + t.id} className="action">
+                        {tab === 1 ? "记录成交" : "写复盘"}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          <div className="blank">
+            {["暂无持仓", "暂无待执行计划", "暂无待复盘交易"][tab]}　
+            <Link href={tab === 2 ? "/stats" : "/calculator"}>
+              {tab === 2 ? "查看统计" : "计算仓位"} →
+            </Link>
+          </div>
+        )}
+      </section>
+      <div className="spread note tail">
+        <span>风险按入场价与止损价估算，未计费用和滑点。</span>
+        <Link href="/overview">查看完整指标 ↗</Link>
+      </div>
     </div>
   );
 }

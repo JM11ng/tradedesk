@@ -28,7 +28,7 @@ const CSV_HEADERS = [
   "形态",
   "周期",
   "计划入场",
-  "止损",
+  "计划止损",
   "目标",
   "计划股数",
   "计划风险$",
@@ -51,6 +51,7 @@ const CSV_HEADERS = [
   "执行评分",
   "入场理由",
   "复盘",
+  "最近记录止损",
 ];
 
 function csvCell(v: unknown): string {
@@ -92,6 +93,7 @@ export function toCSV(trades: Trade[]): string {
       t.review?.rating ?? "",
       t.plan.thesis,
       t.review?.lesson ?? "",
+      t.currentStop ?? t.plan.stop,
     ].map(csvCell);
   });
   // BOM 让 Excel 正确识别 UTF-8
@@ -187,6 +189,7 @@ export function toMarkdown(data: AppData): string {
       `- 计划风险：${money(m.plannedRiskAmount, cur)}（账户 ${pct(m.plannedRiskPct)}）${m.plannedRR !== null ? ` · 盈亏比 ${num(m.plannedRR)}R` : ""}`,
     );
     L.push(`- 形态 / 周期：${t.plan.setup || "—"} / ${t.plan.timeframe || "—"}`);
+    if (t.currentStop != null) L.push(`- 最近记录止损：${price(t.currentStop)}`);
     if (t.plan.thesis) L.push(`- 入场理由：${t.plan.thesis}`);
     if (t.plan.invalidation) L.push(`- 什么情况说明我错了：${t.plan.invalidation}`);
     if (t.execution) {

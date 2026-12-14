@@ -50,6 +50,7 @@ export interface TradePlan {
 }
 
 export interface TradeExecution {
+  receiptId?: string;
   entryDate: string;
   entryPrice: number;
   shares: number;
@@ -58,6 +59,7 @@ export interface TradeExecution {
 }
 
 export interface TradeExit {
+  receiptId?: string;
   exitDate: string;
   exitPrice: number;
   commission: number;
@@ -81,12 +83,14 @@ export interface Trade {
   symbol: string;
   direction: Direction;
   plan: TradePlan;
+  currentStop?: number;
   execution: TradeExecution | null;
   exit: TradeExit | null;
   review: TradeReview | null;
 }
 
 export interface AppData {
+  receipts?: import("./brokers").Receipt[];
   schemaVersion: number;
   settings: Settings;
   trades: Trade[];
